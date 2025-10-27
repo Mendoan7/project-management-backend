@@ -13,6 +13,9 @@ type UserRepository interface {
 	FindByEmail(email string) (*models.User, error)
 	FindByID(id uint) (*models.User, error)
 	FindByPublicID(publicID string) (*models.User, error)
+	FindAllPaginated(filter, sort string, limit, ofset int) ([]models.User,int64,error)
+	Update(user *models.User) error
+	Delete(id uint) error
 }
 
 type userRepository struct {
@@ -54,12 +57,14 @@ func (r *userRepository) FindAllPaginated(filter, sort string, limit, ofset int)
 	//Filtering
 	if filter != "" {
 		filterPattern := "%" + filter + "%"
-		query = query.Where("name Ilike ? OR email Ilike ?", filterPattern, filterPattern)
+		query = query.Where(`name ILIKE ? OR email ILIKE ?`, filterPattern, filterPattern)
 	}
+
 	//Count total data
 	if err := query.Count(&total).Error; err != nil {
-		return nil,0,err
+		return nil, 0, err
 	}
+
 	//Sorting
 	if sort != "" {
 		if sort == "-id"{
@@ -77,4 +82,14 @@ func (r *userRepository) FindAllPaginated(filter, sort string, limit, ofset int)
 	}
 	err := query.Limit(limit).Offset(ofset).Find(&users).Error
 	return users,total,err
+}
+
+func (r *userRepository) Update(user *models.User) error{
+	return config.DB.Model(&models.User{}).Where("public_id = ?", user.PublicID).Updates(map[string]interface{}{
+		"name" : user.Name,
+	}).Error
+}
+
+func (r *userRepository) Delete(id uint) error{
+	return config.DB.Delete(&models.User{}, id).Error
 }
